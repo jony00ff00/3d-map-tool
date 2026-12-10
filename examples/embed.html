@@ -1,0 +1,34 @@
+<!doctype html>
+<!--
+  Embedding the read-only viewer in any page. The viewer takes:
+    project=<URL of a project JSON>   (or a bundled sample: sample | fiji)
+    pack=<URL of a region pack folder> (the host must allow range requests and cross-site requests;
+                                        GitHub Pages does)
+    autoplay                          start playing
+    exaggeration=<n>                  vertical exaggeration (1–3)
+  A project JSON on another site must be served with Access-Control-Allow-Origin.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Embedded track viewer</title>
+    <style>
+      body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+      .frame { position: relative; aspect-ratio: 16 / 10; }
+      .frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; border-radius: 8px; }
+    </style>
+  </head>
+  <body>
+    <h1>Patrol across the 180° meridian</h1>
+    <p>A read-only 3D viewer embedded with an <code>&lt;iframe&gt;</code>.</p>
+    <div class="frame">
+      <iframe
+        src="https://jony00ff00.github.io/3d-map-tool/viewer/?project=fiji&pack=https://jony00ff00.github.io/3d-map-tool/packs/fj/&autoplay"
+        title="3D track viewer"
+        allow="fullscreen"
+        loading="lazy"
+      ></iframe>
+    </div>
+    <p>Map data © OpenStreetMap contributors, Protomaps; terrain © Mapterhorn.</p>
+  </body>
+</html>

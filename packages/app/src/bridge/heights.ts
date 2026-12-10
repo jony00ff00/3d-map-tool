@@ -12,5 +12,15 @@ export async function toMsl(p: GeoPoint, packs: Pack[]): Promise<number> {
   return Math.max(0, ground) + p.alt;
 }
 
-/** A point sitting on the ground: AGL with zero height. Drawn clamped to Cesium's terrain. */
-export const isOnGround = (p: GeoPoint) => p.altRef === 'agl' && p.alt === 0;
+/**
+ * A point's MSL height and whether it is on or below the surface (AGL zero, or an MSL height at
+ * or under the terrain, sea level counting as 0 m), from one terrain read. On-ground points are
+ * drawn clamped: a line at 0 m MSL over the sea would otherwise sit exactly on the surface and be
+ * hidden by the depth test against terrain.
+ */
+export async function resolvePoint(p: GeoPoint, packs: Pack[], toleranceM = 1): Promise<{ msl: number; onGround: boolean }> {
+  if (p.altRef === 'msl' && p.alt > 9000) return { msl: p.alt, onGround: false }; // above any terrain
+  const ground = Math.max(0, (await terrainHeight(packs, p.lon, p.lat)) ?? 0);
+  if (p.altRef === 'agl') return { msl: ground + p.alt, onGround: p.alt <= 0 };
+  return { msl: p.alt, onGround: p.alt <= ground + toleranceM };
+}

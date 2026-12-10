@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Viewer } from 'cesium';
-import { validateProject } from '@3dmt/core';
 import type { Project } from '@3dmt/core';
 import { Globe } from '../ui/Globe';
 import { PackPicker } from '../ui/PackPicker';
 import { ProjectView } from '../ui/ProjectView';
+import { PlacePanel } from '../ui/PlacePanel';
 import { openPackFromUrl } from '../packs/pack';
 import type { Pack } from '../packs/pack';
-import sample from '../../../../examples/sample-project.json';
+import { loadProject } from '../io/loadProject';
 import '../ui/base.css';
 import { registerOffline } from '../pwa';
 
@@ -19,13 +19,6 @@ const params = new URLSearchParams(location.search);
 const packUrl = params.get('pack');
 // ?project=<url of a project JSON>, or ?project=sample for the bundled Swiss sample.
 const projectParam = params.get('project');
-
-async function loadProject(ref: string): Promise<Project> {
-  if (ref === 'sample') return validateProject(structuredClone(sample));
-  const res = await fetch(ref);
-  if (!res.ok) throw new Error(`could not load project ${ref} (${res.status})`);
-  return validateProject(await res.json());
-}
 
 function Editor() {
   const [region, setRegion] = useState<Pack | null>(null);
@@ -45,7 +38,7 @@ function Editor() {
       <Globe region={region} onViewer={setViewer} onPacks={setPacks} />
       <PackPicker onPack={setRegion} />
       <div className="panel lower">
-        <button onClick={() => setProject(validateProject(structuredClone(sample)))}>Load sample project</button>
+        <button onClick={() => void loadProject('sample').then(setProject)}>Load sample project</button>
         <label>
           Terrain ×{' '}
           <select value={exaggeration} onChange={(e) => setExaggeration(Number(e.target.value))} data-testid="exaggeration">
@@ -56,6 +49,7 @@ function Editor() {
         </label>
         {error && <div className="error">{error}</div>}
       </div>
+      {viewer && <PlacePanel viewer={viewer} packs={packs} />}
       {viewer && project && packs.length > 0 && (
         <ProjectView viewer={viewer} packs={packs} project={project} exaggeration={exaggeration} />
       )}

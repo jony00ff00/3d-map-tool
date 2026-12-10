@@ -13,17 +13,19 @@ export function ProjectView({
   packs,
   project,
   exaggeration,
+  autoplay = false,
 }: {
   viewer: Viewer;
   packs: Pack[];
   project: Project;
   exaggeration: number;
+  autoplay?: boolean;
 }) {
   const [rendered, setRendered] = useState<RenderedProject | null>(null);
 
   useEffect(() => {
-    bindClock(viewer, project);
-  }, [viewer, project]);
+    bindClock(viewer, project, autoplay);
+  }, [viewer, project, autoplay]);
 
   useEffect(() => {
     let cancelled = false;

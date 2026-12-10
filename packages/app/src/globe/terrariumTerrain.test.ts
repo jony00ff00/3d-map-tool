@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { decodeTerrarium } from './terrariumTerrain';
+import { decodeTerrarium, lonLatToTile } from './terrariumTerrain';
 
 function img(width: number, height: number, heightAt: (x: number, y: number) => number) {
   const data = new Uint8ClampedArray(width * height * 4);
@@ -29,5 +29,22 @@ describe('decodeTerrarium', () => {
     const out = decodeTerrarium(img(16, 16, (x) => x * 10), { u0: 0.5, v0: 0, span: 0.5 }, 5);
     expect(Math.min(...out)).toBeGreaterThanOrEqual(75);
     expect(Math.max(...out)).toBeLessThanOrEqual(150);
+  });
+});
+
+describe('lonLatToTile', () => {
+  it('keeps the antimeridian and poles inside the tile range', () => {
+    for (const z of [0, 5, 12]) {
+      const n = 2 ** z;
+      for (const [lon, lat] of [[180, -18], [-180, -18], [540, 0], [0, 89], [0, -89]] as const) {
+        const [fx, fy] = lonLatToTile(lon, lat, z);
+        expect(Math.floor(fx)).toBeGreaterThanOrEqual(0);
+        expect(Math.floor(fx)).toBeLessThan(n);
+        expect(Math.floor(fy)).toBeGreaterThanOrEqual(0);
+        expect(Math.floor(fy)).toBeLessThan(n);
+      }
+    }
+    expect(lonLatToTile(180, 0, 3)[0]).toBe(0); // 180° = -180°, the left edge
+    expect(lonLatToTile(0, 0, 1)).toEqual([1, 1]);
   });
 });

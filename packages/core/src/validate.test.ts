@@ -28,6 +28,11 @@ describe('validateProject', () => {
     }
   });
 
+  it('accepts the Fiji sample', () => {
+    const fiji = JSON.parse(readFileSync(new URL('../../../examples/fiji-project.json', import.meta.url), 'utf8'));
+    expect(validateProject(fiji).vehicles).toHaveLength(2);
+  });
+
   it('rejects more than 3 vehicles', () => {
     const p = sample();
     p.vehicles = [...p.vehicles, ...p.vehicles];

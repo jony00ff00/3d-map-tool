@@ -2,8 +2,8 @@ import { ClockRange, ClockStep, JulianDate } from 'cesium';
 import type { Viewer } from 'cesium';
 import type { Project } from '@3dmt/core';
 
-/** Sets Cesium's clock to the project's time range: paused at the start (or saved time), looping. */
-export function bindClock(viewer: Viewer, project: Project) {
+/** Sets Cesium's clock to the project's time range: paused (or playing, with autoplay) at the start (or saved time), looping. */
+export function bindClock(viewer: Viewer, project: Project, autoplay = false) {
   const c = viewer.clock;
   c.startTime = JulianDate.fromDate(new Date(project.timeRange.start));
   c.stopTime = JulianDate.fromDate(new Date(project.timeRange.end));
@@ -11,7 +11,7 @@ export function bindClock(viewer: Viewer, project: Project) {
   c.clockRange = ClockRange.LOOP_STOP;
   c.clockStep = ClockStep.SYSTEM_CLOCK_MULTIPLIER;
   c.multiplier = project.view?.speed ?? 10;
-  c.shouldAnimate = false;
+  c.shouldAnimate = autoplay;
 }
 
 export const toMs = (t: JulianDate) => JulianDate.toDate(t).getTime();

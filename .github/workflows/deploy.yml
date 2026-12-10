@@ -39,6 +39,12 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+      # Demo pack for the embed example (Fiji crosses 180°; ~47 MB, each file < Pages' 100 MB).
+      # Built into dist after the app build, so the service worker never precaches it.
+      - name: Build Fiji demo pack
+        run: npm run pack -- build --countries=FJ --out packages/app/dist/packs
+        env:
+          NODE_USE_ENV_PROXY: '0'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: packages/app/dist

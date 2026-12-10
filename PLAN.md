@@ -1,6 +1,6 @@
 # Plan — Phases 0–1 (CesiumJS, GitHub Pages, offline PWA, any-country region packs)
 
-Status: Phase 0 done (fonts for 0.8 deferred: only needed if Phase 1 picks MapLibre). Next: Phase 1.
+Status: Phase 0 and Phase 1 done. Decisions are in "Phase 1 decision memo" below. Next: Phase 2 (vehicles, clock, slider) and Phase 3 (annotations from JSON) can start straight away: most of their rendering exists from the spike.
 
 ## Phase 0 findings that change Phase 1
 - **Terrain shading:** Cesium can't shade slopes on custom heightmap terrain (no vertex normals), so mountains look flat. Fix: a hillshade imagery layer computed from the same DEM tiles. Added as task 1.4b.
@@ -10,6 +10,66 @@ Status: Phase 0 done (fonts for 0.8 deferred: only needed if Phase 1 picks MapLi
 - **GitHub Pages (0.3):** verified on https://jony00ff00.github.io/3d-map-tool/. PMTiles range requests return 206 with `access-control-allow-origin: *`, so packs hosted on Pages can be read from any site. The live viewer embedded in an iframe on another origin loads the world pack (12 range requests, no errors, no other hosts contacted). Pages files are cached for 10 minutes (`max-age=600`).
 - **Poles:** Web Mercator data stops at ±85°, leaving a small white cap at each pole. Cosmetic; tint it with `globe.baseColor` later.
 - **Offline:** verified. After one visit, the editor and viewer reload with the network off; the world pack is served from the service worker cache with range support.
+
+
+## Phase 1 decision memo
+
+**Map renderer: (a) canvas renderer, chosen.** `VectorImageryProvider` draws Protomaps vector tiles with protomaps-leaflet's painter (`light` flavour from `@protomaps/basemaps`) into 256 px tiles at 2× pixel ratio. Paint time 3–7 ms per tile on average, ~28 ms at worst (the target was < 50 ms), so the hidden-MapLibre option (b) and pre-rendered raster tiles are not needed. Browser fonts, so no glyphs or sprites to host. Known issues, for Phase 6:
+- Place names are painted into the map tiles, so they lie flat on the ground: they read upside down when looking south and are skewed at low angles.
+- Label sizes jump where tiles of different zoom levels meet.
+- Fix later: draw main place names as Cesium labels instead, from the same tiles.
+
+**Terrain: custom `TerrariumTerrainProvider`**, not `CustomHeightmapTerrainProvider`:
+- The stock provider has no tile availability, and returning `undefined` from it means "retry", so loading stalled for ever.
+- Ours reports availability per pack and sets `childTileMask`, so Cesium stops refining at the pack's max zoom. Ancestor tiles are resampled outside the pack.
+- 129×129 samples per tile: Matterhorn 4417 m on the mesh vs 4471 m in the pack (65×65 gave 4360 m).
+- Slopes are shaded by a hillshade imagery layer (Horn's method) computed from the same DEM tiles.
+- Quantized-mesh is not needed.
+
+**Heights:**
+- All heights are MSL (the DEM is MSL-based). AGL points become MSL using `terrainHeight(packs, lon, lat)`, which reads the pack tile directly. (`sampleTerrainMostDetailed` can't be used: it hangs outside the pack.)
+- Every displayed height = MSL × exaggeration. This matches `scene.verticalExaggeration`, which scales the globe exactly. Checked at ×2: Matterhorn ground 8837 m, heli at 4900 m MSL drawn at 9800 m.
+- A point on or below the surface (AGL 0, or MSL at or under the terrain, with sea level counting as 0 m) is drawn clamped to the ground. A line at 0 m MSL over the sea would otherwise be hidden by the depth test.
+- Clamped zones get their outline as a clamped line, because Cesium can't draw outlines on clamped shapes.
+- Absolute heights are off by the geoid offset (tens of metres); relative positions are right.
+
+**Occlusion:** `depthTestAgainstTerrain` on, so lines, zones and trails hide behind mountains. Labels and vehicle icons ignore depth (`disableDepthTestDistance: Infinity`) and stay readable.
+
+**Antimeridian (Fiji):**
+- Tracks are densified every 2 km on the short side of 180° (both great-circle and linear). The heli crosses twice, the ferry once; no step is longer than 2 km.
+- A line lying exactly on 180° is moved 1e-6° inward, because Cesium breaks clamped lines there.
+- `terrainHeight` wraps longitudes (180° used to request an out-of-range tile and threw).
+- Camera limits measure longitude from the region's centre, so they work across 180°.
+
+**Camera:** opens on an oblique view aimed at the region's centre, sized to the vertical field of view, so wide and tall iframes both frame well. The point the camera looks at is kept within the region's bounds plus 50% (the camera is moved with it), and zoom-out is capped at 3× the region size. Small regions with far-flung islands (Fiji) open quite wide; projects will store their own start view (Phase 5).
+
+**Offline:**
+- Verified end to end. After one online visit, the network was cut, the app reloaded, the Swiss pack opened from local files, and the sample project loaded and played. No HTTP requests for pack data, no failures, no errors.
+- The service worker ignores query strings when matching precached pages (`?project=…&pack=…`). Before this fix those URLs failed offline.
+
+**Embed:**
+- The viewer runs in an iframe on another origin with `?project=<URL>&pack=<URL>&autoplay&exaggeration=`. The project JSON was fetched cross-origin (CORS) and played. No errors.
+- `examples/embed.html` points at the live site. CI now also builds the Fiji demo pack into `dist/packs/fj/` (47 MB; not precached).
+
+**Performance and sizes:**
+- 3 vehicles + 104 annotations (134 entities) render in 2.4 s with software GL, mostly DEM reads for AGL points, which are now resolved in parallel. A real-GPU fps check is still to do: software GL in CI/containers runs at ~1.5 s/frame, so 60 fps can't be measured here.
+- JS: the main shared chunk is 4.6 MB (1.24 MB gzipped, mostly protomaps + pmtiles + React); Cesium's own entry chunk is 0.8 MB.
+- Cesium static assets: 7.7 MB in 343 files.
+- PWA precache: 359 entries, 79.7 MB, of which the world pack is 66 MB.
+
+**Default zooms (packs):** country packs at base z14 / terrain z12 (Switzerland 707 MB, Fiji 47 MB). World pack at z6 / z4. Big countries need lower zooms (USA 22.7 GB at z14). The region picker (Phase 4) will offer them from the dry-run estimate.
+
+**Browser support:**
+- Chrome/Edge: folder picker, and the folder is remembered between sessions.
+- Firefox/Safari: multi-file picker each session (tested in Chromium via the file input).
+- All: URL packs, PWA offline (Safari has its own cache limits; not yet tested).
+- WebGL 2 required.
+
+**Open items carried forward:**
+- The flat-label issue above.
+- Tile-seam jogs in clamped lines (seen only with software GL so far).
+- A real-GPU fps check.
+- Tinting the pole caps.
 
 
 ## Measurements (Phase 0)

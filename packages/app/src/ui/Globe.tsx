@@ -4,6 +4,7 @@ import { createViewer } from '../globe/createViewer';
 import { terrainHeight, terrainStats } from '../globe/terrariumTerrain';
 import { applyPacks } from '../globe/applyPacks';
 import { flyToBounds } from '../globe/camera';
+import { limitCameraToBounds } from '../globe/cameraLimits';
 import { openPackFromUrl } from '../packs/pack';
 import type { Pack } from '../packs/pack';
 
@@ -42,7 +43,11 @@ export function Globe({ region, onViewer, onPacks }: Props) {
     const packs = [region, world].filter((p): p is Pack => !!p);
     if (!packs.length) return;
     const providers = applyPacks(viewer, packs);
-    if (region) flyToBounds(viewer, region.manifest.bounds);
+    let unlimit: (() => void) | undefined;
+    if (region) {
+      flyToBounds(viewer, region.manifest.bounds);
+      unlimit = limitCameraToBounds(viewer, region.manifest.bounds);
+    }
     onPacks?.(packs);
     if (debug) {
       void import('cesium').then((cesium) => {
@@ -56,6 +61,7 @@ export function Globe({ region, onViewer, onPacks }: Props) {
         });
       });
     }
+    return () => unlimit?.();
   }, [viewer, region, world, onPacks]);
 
   const status = error ?? ([region, world].filter(Boolean).map((p) => p!.manifest.name).join(' + ') || 'loading…');

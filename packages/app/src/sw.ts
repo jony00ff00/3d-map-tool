@@ -20,7 +20,9 @@ registerRoute(
   },
 );
 
-precacheAndRoute(self.__WB_MANIFEST);
+// Pages are opened with query parameters (?project=…&pack=…&debug); all of them are ignored
+// when matching precached files, so such URLs still load offline.
+precacheAndRoute(self.__WB_MANIFEST, { ignoreURLParametersMatching: [/.*/] });
 cleanupOutdatedCaches();
 
 self.addEventListener('message', (e) => {

@@ -29,7 +29,7 @@ import type { Entity, Viewer } from 'cesium';
 import { sampleTrack } from '@3dmt/core';
 import type { Annotation, Project, TrackSample, Vehicle } from '@3dmt/core';
 import type { Pack } from '../packs/pack';
-import { isOnGround, toMsl } from './heights';
+import { resolvePoint, toMsl } from './heights';
 import { vehicleIcon } from '../vehicles/icons';
 
 export interface RenderOptions {
@@ -115,19 +115,29 @@ function addVehicle(ds: CustomDataSource, v: Vehicle, track: TrackSample[], e: n
   return entity;
 }
 
-async function addAnnotation(
+function addAnnotation(
   ds: CustomDataSource,
   a: Annotation,
-  packs: Pack[],
+  resolved: { msl: number; onGround: boolean }[],
   e: number,
   vehicles: Map<string, Entity>,
 ) {
   const availability = timeWindow(a);
   const color = css(a.style.color, '#ffd23f');
   const base = { id: `annotation:${a.id}`, availability };
-  const heights = await Promise.all(a.points.map((p) => toMsl(p, packs)));
-  const positions = a.points.map((p, i) => Cartesian3.fromDegrees(p.lon, p.lat, heights[i]! * e));
-  const ground = a.points.every(isOnGround);
+  const heights = resolved.map((r) => r.msl);
+  const ground = resolved.every((r) => r.onGround);
+  // Ground (clamped) lines are split at the antimeridian, and one lying exactly on it is drawn
+  // in broken pieces: move such points a hair inward.
+  const lonOf = (lon: number) => (ground && Math.abs(lon) === 180 ? Math.sign(lon) * (180 - 1e-6) : lon);
+  const positions = a.points.map((p, i) => Cartesian3.fromDegrees(lonOf(p.lon), p.lat, heights[i]! * e));
+  // Clamped polygons and ellipses cannot draw an outline, so it is added as a clamped line.
+  const groundOutline = (ring: Cartesian3[]) =>
+    ds.entities.add({
+      id: `annotation:${a.id}:outline`,
+      availability,
+      polyline: { positions: ring, width: 2, clampToGround: true, arcType: ArcType.GEODESIC, material: new ColorMaterialProperty(color) },
+    });
 
   let position: Cartesian3 | CallbackPositionProperty = positions[0]!;
   if (a.anchor.type === 'vehicle') {
@@ -194,14 +204,15 @@ async function addAnnotation(
         polygon: {
           hierarchy: new PolygonHierarchy(positions),
           perPositionHeight: !ground,
-          heightReference: ground ? HeightReference.CLAMP_TO_GROUND : HeightReference.NONE,
+          heightReference: ground ? undefined : HeightReference.NONE, // no height = drawn on the ground
           extrudedHeight: a.style.extrudeTo !== undefined ? a.style.extrudeTo * e : undefined,
           material: fill,
-          outline: true,
+          outline: !ground,
           outlineColor: fill.withAlpha(1),
           arcType: ArcType.GEODESIC,
         },
       });
+      if (ground && a.style.extrudeTo === undefined) groundOutline([...positions, positions[0]!]);
       break;
     }
     case 'ring': {
@@ -213,16 +224,34 @@ async function addAnnotation(
           semiMajorAxis: a.style.radius ?? 5_000,
           semiMinorAxis: a.style.radius ?? 5_000,
           height: ground ? undefined : heights[0]! * e,
-          heightReference: ground ? HeightReference.CLAMP_TO_GROUND : HeightReference.NONE,
+          heightReference: ground ? undefined : HeightReference.NONE, // no height = drawn on the ground
           extrudedHeight: a.style.extrudeTo !== undefined ? a.style.extrudeTo * e : undefined,
           material: fill,
-          outline: true,
+          outline: !ground,
           outlineColor: color,
         },
       });
+      if (ground && a.style.extrudeTo === undefined) {
+        const c = a.points[0]!;
+        groundOutline(circle(c.lat, c.lon, a.style.radius ?? 5_000, 96).map(([lon, lat]) => Cartesian3.fromDegrees(lon, lat)));
+      }
       break;
     }
   }
+}
+
+/** Points of a circle on the sphere ([lon, lat] degrees), closed (first point repeated). */
+function circle(lat: number, lon: number, radiusM: number, n: number): [number, number][] {
+  const d = radiusM / 6_371_008.8;
+  const φ1 = (lat * Math.PI) / 180, λ1 = (lon * Math.PI) / 180;
+  const out: [number, number][] = [];
+  for (let i = 0; i <= n; i++) {
+    const θ = (2 * Math.PI * i) / n;
+    const φ2 = Math.asin(Math.sin(φ1) * Math.cos(d) + Math.cos(φ1) * Math.sin(d) * Math.cos(θ));
+    const λ2 = λ1 + Math.atan2(Math.sin(θ) * Math.sin(d) * Math.cos(φ1), Math.cos(d) - Math.sin(φ1) * Math.sin(φ2));
+    out.push([((((λ2 * 180) / Math.PI + 540) % 360) - 180), (φ2 * 180) / Math.PI]);
+  }
+  return out;
 }
 
 /**
@@ -236,15 +265,19 @@ export async function renderProject(viewer: Viewer, project: Project, packs: Pac
   const vehicleEntities = new Map<string, Entity>();
   const visibleLayers = new Set(project.layers.filter((l) => l.visible).map((l) => l.id));
 
-  for (const v of project.vehicles) {
-    const track = await vehicleTrack(v, packs);
+  // Terrain reads are async (DEM tiles are fetched and decoded), so every height is resolved
+  // in parallel first; entities are then added in project order.
+  const shown = project.annotations.filter((a) => visibleLayers.has(a.layerId));
+  const [vehicleTracks, annotationPoints] = await Promise.all([
+    Promise.all(project.vehicles.map((v) => vehicleTrack(v, packs))),
+    Promise.all(shown.map((a) => Promise.all(a.points.map((p) => resolvePoint(p, packs))))),
+  ]);
+  project.vehicles.forEach((v, i) => {
+    const track = vehicleTracks[i]!;
     tracks.set(v.id, track);
     vehicleEntities.set(v.id, addVehicle(ds, v, track, o.exaggeration, project));
-  }
-  for (const a of project.annotations) {
-    if (!visibleLayers.has(a.layerId)) continue;
-    await addAnnotation(ds, a, packs, o.exaggeration, vehicleEntities);
-  }
+  });
+  shown.forEach((a, i) => addAnnotation(ds, a, annotationPoints[i]!, o.exaggeration, vehicleEntities));
   await viewer.dataSources.add(ds);
   return { dataSource: ds, tracks, vehicleEntities };
 }

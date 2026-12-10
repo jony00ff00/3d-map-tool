@@ -15,3 +15,6 @@ html, body, #root { margin: 0; height: 100%; overflow: hidden; font-family: syst
 .timeline .tick { position: absolute; width: 2px; height: 6px; transform: translateX(-1px); }
 .timeline .tick.win { height: 4px; top: 2px; }
 .timeline .time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.panel.left { right: auto; left: 8px; top: 48px; }
+.panel input[type=number] { width: 90px; font: inherit; background: #1b2026; color: #eee; border: 1px solid #556; border-radius: 4px; padding: 3px 6px; }
+.panel small { color: #aab; }

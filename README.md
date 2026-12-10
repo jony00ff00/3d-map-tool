@@ -26,6 +26,21 @@ npm run pack -- --help
 
 A pack is a folder with `manifest.json`, `basemap.pmtiles` (vector map), `terrain.pmtiles` (elevation) and `outline.geojson`.
 
+## Viewer and embedding
+
+The read-only viewer is at `/3d-map-tool/viewer/` and takes URL parameters:
+
+| Parameter | Meaning |
+|---|---|
+| `project=` | URL of a project JSON (served with `Access-Control-Allow-Origin` if on another site), or a bundled sample: `sample`, `fiji` |
+| `pack=` | URL of a region pack folder (the host must allow range requests; GitHub Pages does) |
+| `autoplay` | start playing |
+| `exaggeration=` | vertical exaggeration, e.g. `2` |
+
+Embed it with an `<iframe>`; see [examples/embed.html](examples/embed.html). The live demo uses the Fiji pack that CI publishes at `https://jony00ff00.github.io/3d-map-tool/packs/fj/`.
+
+The editor (`/3d-map-tool/`) takes `?pack=` and `?project=` the same way; add `?debug` to expose Cesium objects on `window` for testing.
+
 ## Data
 
 - Base map © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, via [Protomaps](https://protomaps.com) daily builds

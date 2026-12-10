@@ -173,10 +173,18 @@ export function createTerrariumTerrain(packs: Pack[], size = SIZE): TerrainProvi
 }
 
 /** Web Mercator lon/lat → fractional tile coordinates at zoom z. */
-function lonLatToTile(lon: number, lat: number, z: number): [number, number] {
+/**
+ * Fractional Web Mercator tile coordinates of a point, always inside the level's tile range:
+ * longitudes wrap (180° is the left edge of tile 0), latitudes clamp at ±85.0511°.
+ */
+export function lonLatToTile(lon: number, lat: number, z: number): [number, number] {
   const n = 2 ** z;
+  const wrapped = ((((lon + 180) % 360) + 360) % 360) - 180;
   const r = (Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI) / 180;
-  return [((lon + 180) / 360) * n, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n];
+  const fx = ((wrapped + 180) / 360) * n;
+  const fy = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n;
+  const edge = n - 1e-9;
+  return [Math.min(Math.max(fx, 0), edge), Math.min(Math.max(fy, 0), edge)];
 }
 
 

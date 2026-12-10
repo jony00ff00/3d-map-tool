@@ -1,0 +1,160 @@
+{
+  "schemaVersion": 1,
+  "id": "sample-fiji-antimeridian",
+  "name": "Sample \u2014 Fiji across 180\u00b0",
+  "region": {
+    "packId": "fj",
+    "countries": [
+      "FJ"
+    ],
+    "bounds": [
+      176.99,
+      -20.85,
+      -178.06,
+      -15.95
+    ]
+  },
+  "timeRange": {
+    "start": 1782864000000,
+    "end": 1782878400000
+  },
+  "layers": [
+    {
+      "id": "ops",
+      "name": "Operations",
+      "visible": true
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "air-1",
+      "name": "Patrol aircraft",
+      "type": "air",
+      "model": "primitive:aircraft",
+      "color": "#e5533d",
+      "interpolation": "greatCircle",
+      "waypoints": [
+        {
+          "t": 1782864000000,
+          "lat": -17.755,
+          "lon": 177.443,
+          "alt": 30,
+          "altRef": "msl"
+        },
+        {
+          "t": 1782866400000,
+          "lat": -17.2,
+          "lon": 179.6,
+          "alt": 3000,
+          "altRef": "msl"
+        },
+        {
+          "t": 1782868800000,
+          "lat": -18.2,
+          "lon": -178.8,
+          "alt": 3000,
+          "altRef": "msl"
+        },
+        {
+          "t": 1782871200000,
+          "lat": -19.05,
+          "lon": 178.2,
+          "alt": 1500,
+          "altRef": "msl"
+        }
+      ]
+    },
+    {
+      "id": "sea-1",
+      "name": "Ferry",
+      "type": "sea",
+      "model": "primitive:ship",
+      "color": "#3d7be5",
+      "interpolation": "linear",
+      "waypoints": [
+        {
+          "t": 1782864000000,
+          "lat": -16.8,
+          "lon": 179.7,
+          "alt": 0,
+          "altRef": "msl"
+        },
+        {
+          "t": 1782878400000,
+          "lat": -16.95,
+          "lon": -179.7,
+          "alt": 0,
+          "altRef": "msl"
+        }
+      ]
+    }
+  ],
+  "annotations": [
+    {
+      "id": "lbl-180",
+      "kind": "label",
+      "points": [
+        {
+          "lat": -16.3,
+          "lon": 180.0,
+          "alt": 0,
+          "altRef": "msl"
+        }
+      ],
+      "anchor": {
+        "type": "fixed"
+      },
+      "style": {
+        "text": "180\u00b0 meridian"
+      },
+      "layerId": "ops"
+    },
+    {
+      "id": "line-180",
+      "kind": "line",
+      "points": [
+        {
+          "lat": -16.0,
+          "lon": 180.0,
+          "alt": 0,
+          "altRef": "msl"
+        },
+        {
+          "lat": -20.5,
+          "lon": 180.0,
+          "alt": 0,
+          "altRef": "msl"
+        }
+      ],
+      "anchor": {
+        "type": "fixed"
+      },
+      "style": {
+        "color": "#ffffff",
+        "width": 2
+      },
+      "layerId": "ops"
+    },
+    {
+      "id": "ring-lau",
+      "kind": "ring",
+      "points": [
+        {
+          "lat": -18.2,
+          "lon": -178.8,
+          "alt": 0,
+          "altRef": "msl"
+        }
+      ],
+      "anchor": {
+        "type": "fixed"
+      },
+      "style": {
+        "radius": 25000,
+        "fillColor": "#ffd23f33",
+        "color": "#ffd23f"
+      },
+      "layerId": "ops"
+    }
+  ]
+}
