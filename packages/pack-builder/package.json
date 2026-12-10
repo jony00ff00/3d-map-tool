@@ -1,0 +1,20 @@
+{
+  "name": "@3dmt/pack-builder",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "pack-builder": "src/cli.ts"
+  },
+  "scripts": {
+    "cli": "tsx src/cli.ts"
+  },
+  "dependencies": {
+    "@turf/turf": "^7.5.1",
+    "pmtiles": "^4.5.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

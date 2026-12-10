@@ -1,0 +1,21 @@
+{
+  "name": "3d-map-tool",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev -w @3dmt/app",
+    "build": "npm run build -w @3dmt/app",
+    "preview": "npm run preview -w @3dmt/app",
+    "test": "vitest run --passWithNoTests",
+    "typecheck": "tsc -p packages/app --noEmit && tsc -p packages/pack-builder --noEmit",
+    "pack": "npm run cli -w @3dmt/pack-builder --"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

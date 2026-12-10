@@ -1,0 +1,27 @@
+{
+  "name": "@3dmt/app",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "copy-cesium": "node scripts/copy-cesium.mjs",
+    "dev": "npm run copy-cesium && vite",
+    "build": "npm run copy-cesium && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@protomaps/basemaps": "^5.7.2",
+    "cesium": "^1.148.1",
+    "pmtiles": "^4.5.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}
