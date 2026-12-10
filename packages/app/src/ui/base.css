@@ -1,3 +1,7 @@
 html, body, #root { margin: 0; height: 100%; overflow: hidden; font-family: system-ui, sans-serif; }
 .globe { position: absolute; inset: 0; }
-.overlay { position: absolute; top: 8px; left: 8px; padding: 6px 10px; background: rgba(20,24,28,.8); color: #eee; border-radius: 6px; font-size: 13px; }
+.status { position: absolute; top: 8px; left: 8px; padding: 6px 10px; background: rgba(20,24,28,.8); color: #eee; border-radius: 6px; font-size: 13px; }
+.panel { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; align-items: stretch; padding: 8px; background: rgba(20,24,28,.85); border-radius: 8px; color: #eee; font-size: 13px; max-width: 260px; }
+.panel button { font: inherit; padding: 6px 10px; border-radius: 5px; border: 1px solid #556; background: #2a3138; color: #eee; cursor: pointer; }
+.panel button:hover { background: #364049; }
+.panel .error { color: #ff9a8a; }

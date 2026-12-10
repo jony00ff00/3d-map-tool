@@ -1,65 +1,65 @@
 import { useEffect, useRef, useState } from 'react';
-import { Cartesian3, Math as CesiumMath } from 'cesium';
 import type { Viewer } from 'cesium';
 import { createViewer } from '../globe/createViewer';
-import { createTerrariumTerrain, terrainHeight } from '../globe/terrariumTerrain';
-import { showAttribution } from '../globe/attribution';
+import { terrainHeight, terrainStats } from '../globe/terrariumTerrain';
+import { applyPacks } from '../globe/applyPacks';
+import { flyToBounds } from '../globe/camera';
 import { openPackFromUrl } from '../packs/pack';
 import type { Pack } from '../packs/pack';
 
 const WORLD_URL = `${import.meta.env.BASE_URL}world/`;
+const debug = new URLSearchParams(location.search).has('debug');
 
-export function Globe({ packUrl, onReady }: { packUrl?: string; onReady?: (viewer: Viewer, packs: Pack[]) => void }) {
+interface Props {
+  /** The region pack to show, or null for the world only. */
+  region: Pack | null;
+  onViewer?: (viewer: Viewer | null) => void;
+}
+
+/** The Cesium globe, showing the world overview pack plus an optional region pack. */
+export function Globe({ region, onViewer }: Props) {
   const ref = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState('loading…');
+  const [viewer, setViewer] = useState<Viewer | null>(null);
+  const [world, setWorld] = useState<Pack | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
   useEffect(() => {
     if (!ref.current) return;
-    const viewer = createViewer(ref.current);
-    let cancelled = false;
-    (async () => {
-      const packs: Pack[] = [];
-      try {
-        if (packUrl) packs.push(await openPackFromUrl(packUrl));
-      } catch (e) {
-        setStatus(`region pack: ${(e as Error).message}`);
-      }
-      try {
-        packs.push(await openPackFromUrl(WORLD_URL));
-      } catch (e) {
-        setStatus(`world pack: ${(e as Error).message}`);
-      }
-      if (cancelled) return;
-      if (packs.length) {
-        viewer.terrainProvider = createTerrariumTerrain(packs);
-        showAttribution(viewer, packs);
-      }
-      const region = packs.find((p) => p.manifest.id !== 'world');
-      if (region) {
-        const [w, s, e, n] = region.manifest.bounds;
-        const lon = w > e ? ((w + e + 360) / 2 + 180) % 360 - 180 : (w + e) / 2;
-        viewer.camera.setView({
-          destination: Cartesian3.fromDegrees(lon, s - (n - s) * 0.6, Math.max(60_000, (n - s) * 111_000 * 0.9)),
-          orientation: { heading: 0, pitch: CesiumMath.toRadians(-35), roll: 0 },
-        });
-      }
-      setStatus(packs.map((p) => p.manifest.name).join(' + ') || 'no packs');
-      if (new URLSearchParams(location.search).has('debug')) {
-        const w = window as unknown as { __viewer: Viewer; __cesium: unknown; __height: unknown };
-        w.__height = (lon: number, lat: number) => terrainHeight(packs, lon, lat);
-        w.__cesium = await import('cesium');
-        w.__viewer = viewer;
-      }
-      onReady?.(viewer, packs);
-    })();
+    const v = createViewer(ref.current);
+    setViewer(v);
+    onViewer?.(v);
+    openPackFromUrl(WORLD_URL).then(setWorld, (e: Error) => setError(`world pack: ${e.message}`));
     return () => {
-      cancelled = true;
-      viewer.destroy();
+      onViewer?.(null);
+      v.destroy();
     };
-  }, [packUrl, onReady]);
+  }, [onViewer]);
+
+  useEffect(() => {
+    if (!viewer) return;
+    const packs = [region, world].filter((p): p is Pack => !!p);
+    if (!packs.length) return;
+    const providers = applyPacks(viewer, packs);
+    if (region) flyToBounds(viewer, region.manifest.bounds);
+    if (debug) {
+      void import('cesium').then((cesium) => {
+        Object.assign(window, {
+          __cesium: cesium,
+          __viewer: viewer,
+          __imagery: providers,
+          __packs: packs,
+          __terrainStats: terrainStats,
+          __height: (lon: number, lat: number) => terrainHeight(packs, lon, lat),
+        });
+      });
+    }
+  }, [viewer, region, world]);
+
+  const status = error ?? ([region, world].filter(Boolean).map((p) => p!.manifest.name).join(' + ') || 'loading…');
   return (
     <>
       <div ref={ref} className="globe" />
-      <div className="overlay" data-testid="status">{status}</div>
+      <div className="status" data-testid="status">{status}</div>
     </>
   );
 }

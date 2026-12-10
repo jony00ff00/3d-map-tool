@@ -1,4 +1,4 @@
-import { CustomHeightmapTerrainProvider, Ellipsoid, WebMercatorTilingScheme } from 'cesium';
+import { Ellipsoid, Event, HeightmapTerrainData, TerrainProvider, WebMercatorTilingScheme } from 'cesium';
 import type { Pack } from '../packs/pack';
 
 /** Heightmap samples per tile edge (Cesium convention: 2^n + 1). */
@@ -65,35 +65,91 @@ function overlaps(pack: Pack, z: number, x: number, y: number): boolean {
 
 /**
  * Cesium terrain from Terrarium-encoded PMTiles. Packs are tried in order (region first,
- * then world). A tile is offered at a level only if some pack covers it at that level;
- * a tile missing from the archive (e.g. outside the country outline) is filled by
- * resampling the nearest ancestor tile, so the surface never has holes.
+ * then world). A tile is offered at a level only if some pack covers it at that level,
+ * and each tile tells Cesium which children exist, so beyond the packs' detail Cesium
+ * refines by upsampling instead of waiting. A tile missing from the archive (e.g. outside
+ * the country outline) is filled by resampling the nearest ancestor, so there are no holes.
+ *
+ * Written as a TerrainProvider rather than with CustomHeightmapTerrainProvider, which cannot
+ * report missing tiles: returning `undefined` there means "busy, retry", which stalls
+ * loading for good.
  */
-export function createTerrariumTerrain(packs: Pack[]): CustomHeightmapTerrainProvider {
-  const read = async (z: number, x: number, y: number): Promise<Float32Array> => {
+export class TerrariumTerrainProvider {
+  readonly tilingScheme = new WebMercatorTilingScheme({ ellipsoid: Ellipsoid.WGS84 });
+  readonly errorEvent = new Event();
+  readonly credit = undefined;
+  readonly hasWaterMask = false;
+  readonly hasVertexNormals = false;
+  readonly availability = undefined;
+  private readonly levelZeroError: number;
+
+  constructor(private readonly packs: Pack[], private readonly size = SIZE) {
+    this.levelZeroError = TerrainProvider.getEstimatedLevelZeroGeometricErrorForAHeightmap(
+      Ellipsoid.WGS84,
+      size,
+      this.tilingScheme.getNumberOfXTilesAtLevel(0),
+    );
+  }
+
+  private covered(level: number, x: number, y: number): boolean {
+    return this.packs.some((p) => level <= p.manifest.terrain.maxZoom && overlaps(p, level, x, y));
+  }
+
+  getTileDataAvailable(x: number, y: number, level: number): boolean {
+    return level === 0 || this.covered(level, x, y);
+  }
+
+  loadTileDataAvailability(): undefined {
+    return undefined;
+  }
+
+  getLevelMaximumGeometricError(level: number): number {
+    return this.levelZeroError / (1 << level);
+  }
+
+  async requestTileGeometry(x: number, y: number, level: number): Promise<HeightmapTerrainData> {
+    terrainStats.requested++;
+    const start = performance.now();
+    try {
+      const buffer = await this.read(level, x, y);
+      const c = level + 1;
+      // Child bits: 1 = SW, 2 = SE, 4 = NW, 8 = NE (tile y grows southwards).
+      const childTileMask =
+        (this.covered(c, 2 * x, 2 * y + 1) ? 1 : 0) |
+        (this.covered(c, 2 * x + 1, 2 * y + 1) ? 2 : 0) |
+        (this.covered(c, 2 * x, 2 * y) ? 4 : 0) |
+        (this.covered(c, 2 * x + 1, 2 * y) ? 8 : 0);
+      return new HeightmapTerrainData({ buffer, width: this.size, height: this.size, childTileMask });
+    } finally {
+      terrainStats.done++;
+      terrainStats.maxMs = Math.max(terrainStats.maxMs, performance.now() - start);
+    }
+  }
+
+  private async read(z: number, x: number, y: number): Promise<Float32Array> {
     for (let d = 0; d <= z; d++) {
       const az = z - d, ax = x >> d, ay = y >> d;
       const span = 1 / 2 ** d;
-      for (const pack of packs) {
+      for (const pack of this.packs) {
         if (az > pack.manifest.terrain.maxZoom || !overlaps(pack, az, ax, ay)) continue;
+        const t0 = performance.now();
         const tile = await pack.terrain.getZxy(az, ax, ay);
+        const t1 = performance.now();
+        terrainStats.fetchMs += t1 - t0;
         if (!tile) continue;
         const img = await toImageData(tile.data, `image/${pack.manifest.terrain.tileFormat}`);
-        return decodeTerrarium(img, { u0: (x - (ax << d)) * span, v0: (y - (ay << d)) * span, span });
+        terrainStats.decodeMs += performance.now() - t1;
+        return decodeTerrarium(img, { u0: (x - (ax << d)) * span, v0: (y - (ay << d)) * span, span }, this.size);
       }
     }
-    return new Float32Array(SIZE * SIZE);
-  };
+    return new Float32Array(this.size * this.size);
+  }
+}
 
-  return new CustomHeightmapTerrainProvider({
-    width: SIZE,
-    height: SIZE,
-    tilingScheme: new WebMercatorTilingScheme({ ellipsoid: Ellipsoid.WGS84 }),
-    callback: (x, y, level) => {
-      const covered = packs.some((p) => level <= p.manifest.terrain.maxZoom && overlaps(p, level, x, y));
-      return covered ? read(level, x, y) : undefined;
-    },
-  });
+export const terrainStats = { requested: 0, done: 0, fetchMs: 0, decodeMs: 0, maxMs: 0 };
+
+export function createTerrariumTerrain(packs: Pack[], size = SIZE): TerrainProvider {
+  return new TerrariumTerrainProvider(packs, size) as unknown as TerrainProvider;
 }
 
 /** Web Mercator lon/lat → fractional tile coordinates at zoom z. */

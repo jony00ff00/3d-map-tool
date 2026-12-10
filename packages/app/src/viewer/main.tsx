@@ -1,11 +1,22 @@
+import { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Globe } from '../ui/Globe';
+import { openPackFromUrl } from '../packs/pack';
+import type { Pack } from '../packs/pack';
 import '../ui/base.css';
 import { registerOffline } from '../pwa';
 
 registerOffline();
 
-// ?pack=<url of a pack folder>, e.g. ?pack=/3d-map-tool/packs/ch/ in development.
-const packUrl = new URLSearchParams(location.search).get('pack') ?? undefined;
+// ?pack=<url of a pack folder>; later also ?project=<url>.
+const packUrl = new URLSearchParams(location.search).get('pack');
 
-createRoot(document.getElementById('root')!).render(<Globe packUrl={packUrl} />);
+function ViewerApp() {
+  const [region, setRegion] = useState<Pack | null>(null);
+  useEffect(() => {
+    if (packUrl) void openPackFromUrl(packUrl).then(setRegion);
+  }, []);
+  return <Globe region={region} />;
+}
+
+createRoot(document.getElementById('root')!).render(<ViewerApp />);

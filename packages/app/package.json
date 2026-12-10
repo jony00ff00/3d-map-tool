@@ -10,9 +10,11 @@
   },
   "dependencies": {
     "@3dmt/core": "*",
+    "@mapbox/point-geometry": "^1.1.0",
     "@protomaps/basemaps": "^5.7.2",
     "cesium": "^1.148.1",
     "pmtiles": "^4.5.0",
+    "protomaps-leaflet": "^5.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"
