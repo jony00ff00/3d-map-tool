@@ -14,10 +14,12 @@ interface Props {
   /** The region pack to show, or null for the world only. */
   region: Pack | null;
   onViewer?: (viewer: Viewer | null) => void;
+  /** Called with the packs in use (region first, world last) whenever they change. */
+  onPacks?: (packs: Pack[]) => void;
 }
 
 /** The Cesium globe, showing the world overview pack plus an optional region pack. */
-export function Globe({ region, onViewer }: Props) {
+export function Globe({ region, onViewer, onPacks }: Props) {
   const ref = useRef<HTMLDivElement>(null);
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const [world, setWorld] = useState<Pack | null>(null);
@@ -41,6 +43,7 @@ export function Globe({ region, onViewer }: Props) {
     if (!packs.length) return;
     const providers = applyPacks(viewer, packs);
     if (region) flyToBounds(viewer, region.manifest.bounds);
+    onPacks?.(packs);
     if (debug) {
       void import('cesium').then((cesium) => {
         Object.assign(window, {
@@ -53,7 +56,7 @@ export function Globe({ region, onViewer }: Props) {
         });
       });
     }
-  }, [viewer, region, world]);
+  }, [viewer, region, world, onPacks]);
 
   const status = error ?? ([region, world].filter(Boolean).map((p) => p!.manifest.name).join(' + ') || 'loading…');
   return (

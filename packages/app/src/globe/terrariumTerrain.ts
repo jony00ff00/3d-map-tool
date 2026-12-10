@@ -2,10 +2,10 @@ import { Ellipsoid, Event, HeightmapTerrainData, TerrainProvider, WebMercatorTil
 import type { Pack } from '../packs/pack';
 
 /** Heightmap samples per tile edge (Cesium convention: 2^n + 1). */
-const SIZE = 65;
+const SIZE = 129;
 
 /** Sub-rectangle of a source tile, in 0..1 tile units. */
-interface SubRect {
+export interface SubRect {
   u0: number;
   v0: number;
   span: number;
@@ -55,12 +55,44 @@ function tileBounds(z: number, x: number, y: number): [number, number, number, n
   return [lon(x), lat(y + 1), lon(x + 1), lat(y)];
 }
 
-function overlaps(pack: Pack, z: number, x: number, y: number): boolean {
+export function overlaps(pack: Pack, z: number, x: number, y: number): boolean {
   const [w, s, e, n] = pack.manifest.bounds;
   const [tw, ts, te, tn] = tileBounds(z, x, y);
   if (ts > n || tn < s) return false;
   if (w <= e) return !(tw > e || te < w);
   return te >= w || tw <= e; // pack crosses 180°
+}
+
+const demCache = new Map<string, Promise<ImageData | null>>();
+
+function demImage(pack: Pack, z: number, x: number, y: number): Promise<ImageData | null> {
+  const key = `${pack.manifest.id}/${z}/${x}/${y}`;
+  let hit = demCache.get(key);
+  if (!hit) {
+    if (demCache.size > 96) demCache.delete(demCache.keys().next().value!);
+    hit = pack.terrain
+      .getZxy(z, x, y)
+      .then((t) => (t ? toImageData(t.data, `image/${pack.manifest.terrain.tileFormat}`) : null));
+    demCache.set(key, hit);
+  }
+  return hit;
+}
+
+/**
+ * The most detailed DEM tile covering tile z/x/y, from the first pack that has one, with the
+ * sub-rectangle of it that z/x/y occupies (the whole tile, or part of an ancestor).
+ */
+export async function findDemTile(packs: Pack[], z: number, x: number, y: number): Promise<{ img: ImageData; rect: SubRect } | null> {
+  for (let d = 0; d <= z; d++) {
+    const az = z - d, ax = x >> d, ay = y >> d;
+    const span = 1 / 2 ** d;
+    for (const pack of packs) {
+      if (az > pack.manifest.terrain.maxZoom || !overlaps(pack, az, ax, ay)) continue;
+      const img = await demImage(pack, az, ax, ay);
+      if (img) return { img, rect: { u0: (x - (ax << d)) * span, v0: (y - (ay << d)) * span, span } };
+    }
+  }
+  return null;
 }
 
 /**
@@ -127,22 +159,10 @@ export class TerrariumTerrainProvider {
   }
 
   private async read(z: number, x: number, y: number): Promise<Float32Array> {
-    for (let d = 0; d <= z; d++) {
-      const az = z - d, ax = x >> d, ay = y >> d;
-      const span = 1 / 2 ** d;
-      for (const pack of this.packs) {
-        if (az > pack.manifest.terrain.maxZoom || !overlaps(pack, az, ax, ay)) continue;
-        const t0 = performance.now();
-        const tile = await pack.terrain.getZxy(az, ax, ay);
-        const t1 = performance.now();
-        terrainStats.fetchMs += t1 - t0;
-        if (!tile) continue;
-        const img = await toImageData(tile.data, `image/${pack.manifest.terrain.tileFormat}`);
-        terrainStats.decodeMs += performance.now() - t1;
-        return decodeTerrarium(img, { u0: (x - (ax << d)) * span, v0: (y - (ay << d)) * span, span }, this.size);
-      }
-    }
-    return new Float32Array(this.size * this.size);
+    const t0 = performance.now();
+    const found = await findDemTile(this.packs, z, x, y);
+    terrainStats.fetchMs += performance.now() - t0;
+    return found ? decodeTerrarium(found.img, found.rect, this.size) : new Float32Array(this.size * this.size);
   }
 }
 
@@ -159,7 +179,6 @@ function lonLatToTile(lon: number, lat: number, z: number): [number, number] {
   return [((lon + 180) / 360) * n, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n];
 }
 
-const imageCache = new Map<string, Promise<ImageData | null>>();
 
 /**
  * Terrain height in metres (MSL) at a point, read from the most detailed pack tile that
@@ -173,15 +192,7 @@ export async function terrainHeight(packs: Pack[], lon: number, lat: number): Pr
     for (let z = pack.manifest.terrain.maxZoom; z >= 0; z--) {
       const [fx, fy] = lonLatToTile(lon, lat, z);
       const x = Math.floor(fx), y = Math.floor(fy);
-      const key = `${pack.manifest.id}/${z}/${x}/${y}`;
-      if (!imageCache.has(key)) {
-        if (imageCache.size > 64) imageCache.delete(imageCache.keys().next().value!);
-        imageCache.set(
-          key,
-          pack.terrain.getZxy(z, x, y).then((t) => (t ? toImageData(t.data, `image/${pack.manifest.terrain.tileFormat}`) : null)),
-        );
-      }
-      const img = await imageCache.get(key)!;
+      const img = await demImage(pack, z, x, y);
       if (!img) continue;
       // One-sample "heightmap" at the exact point.
       return decodeTerrarium(img, { u0: fx - x, v0: fy - y, span: 0 }, 2)[0];
