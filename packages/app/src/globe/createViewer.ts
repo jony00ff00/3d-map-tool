@@ -1,4 +1,4 @@
-import { Viewer, Ion } from 'cesium';
+import { Viewer, Ion, ImageryLayer, TileMapServiceImageryProvider, buildModuleUrl, Color } from 'cesium';
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 
 // Cesium reads this global to find its workers and assets.
@@ -7,11 +7,15 @@ import 'cesium/Build/Cesium/Widgets/widgets.css';
 /**
  * Creates a Cesium viewer with every online service switched off:
  * no Cesium ion, no Bing imagery, no geocoder, no default widgets.
+ * The base layer is Natural Earth II, which ships inside Cesium's own assets.
  */
 export function createViewer(container: HTMLElement): Viewer {
   Ion.defaultAccessToken = '';
   const viewer = new Viewer(container, {
-    baseLayer: false,
+    baseLayer: ImageryLayer.fromProviderAsync(
+      TileMapServiceImageryProvider.fromUrl(buildModuleUrl('Assets/Textures/NaturalEarthII')),
+      {},
+    ),
     baseLayerPicker: false,
     geocoder: false,
     homeButton: false,
@@ -23,5 +27,7 @@ export function createViewer(container: HTMLElement): Viewer {
     infoBox: false,
     selectionIndicator: false,
   });
+  viewer.scene.globe.baseColor = Color.fromCssColorString('#1d3557');
+  viewer.scene.globe.enableLighting = false;
   return viewer;
 }
