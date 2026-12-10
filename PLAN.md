@@ -1,12 +1,14 @@
 # Plan — Phases 0–1 (CesiumJS, GitHub Pages, offline PWA, any-country region packs)
 
-Status: Phase 0 done except 0.3 (needs GitHub Pages switched on) and fonts for 0.8 (only needed if Phase 1 picks MapLibre). Next: Phase 1.
+Status: Phase 0 done (fonts for 0.8 deferred: only needed if Phase 1 picks MapLibre). Next: Phase 1.
 
 ## Phase 0 findings that change Phase 1
 - **Terrain shading:** Cesium can't shade slopes on custom heightmap terrain (no vertex normals), so mountains look flat. Fix: a hillshade imagery layer computed from the same DEM tiles. Added as task 1.4b.
 - **Peak flattening:** the mesh uses 65×65 samples per 512×512 DEM tile, so sharp peaks read ~100 m low on screen (Matterhorn 4360 m on the mesh vs 4449 m in the pack). Try 129×129 in 1.4.
 - **Ground heights:** `sampleTerrainMostDetailed` needs tile availability, which custom terrain doesn't provide. Use `terrainHeight(packs, lon, lat)`, which reads the pack directly (Matterhorn 4449 m; mesh within 7 m on average elsewhere).
 - **Fonts/sprites:** Protomaps glyphs and sprites are only published at protomaps.github.io (not on npm). The canvas renderer (option a) uses browser fonts and doesn't need them.
+- **GitHub Pages (0.3):** verified on https://jony00ff00.github.io/3d-map-tool/. PMTiles range requests return 206 with `access-control-allow-origin: *`, so packs hosted on Pages can be read from any site. The live viewer embedded in an iframe on another origin loads the world pack (12 range requests, no errors, no other hosts contacted). Pages files are cached for 10 minutes (`max-age=600`).
+- **Poles:** Web Mercator data stops at ±85°, leaving a small white cap at each pole. Cosmetic; tint it with `globe.baseColor` later.
 - **Offline:** verified. After one visit, the editor and viewer reload with the network off; the world pack is served from the service worker cache with range support.
 
 
