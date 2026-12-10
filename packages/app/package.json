@@ -9,6 +9,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@3dmt/core": "*",
     "@protomaps/basemaps": "^5.7.2",
     "cesium": "^1.148.1",
     "pmtiles": "^4.5.0",

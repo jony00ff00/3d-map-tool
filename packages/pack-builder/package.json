@@ -9,6 +9,7 @@
     "cli": "tsx src/cli.ts"
   },
   "dependencies": {
+    "@3dmt/core": "*",
     "@turf/turf": "^7.5.1",
     "pmtiles": "^4.5.0"
   },

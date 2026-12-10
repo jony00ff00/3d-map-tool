@@ -10,7 +10,7 @@
     "build": "npm run build -w @3dmt/app",
     "preview": "npm run preview -w @3dmt/app",
     "test": "vitest run --passWithNoTests",
-    "typecheck": "tsc -p packages/app --noEmit && tsc -p packages/pack-builder --noEmit",
+    "typecheck": "tsc -p tsconfig.tests.json && tsc -p packages/core --noEmit && tsc -p packages/app --noEmit && tsc -p packages/pack-builder --noEmit",
     "pack": "npm run cli -w @3dmt/pack-builder --"
   },
   "devDependencies": {

@@ -1,0 +1,199 @@
+{
+  "schemaVersion": 1,
+  "id": "sample-swiss-alps",
+  "name": "Sample \u2014 Swiss Alps",
+  "region": {
+    "packId": "ch",
+    "countries": [
+      "CH"
+    ],
+    "bounds": [
+      5.95,
+      45.82,
+      10.49,
+      47.81
+    ]
+  },
+  "timeRange": {
+    "start": 1780304400000,
+    "end": 1780308000000
+  },
+  "layers": [
+    {
+      "id": "ops",
+      "name": "Operations",
+      "visible": true
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "air-1",
+      "name": "Helicopter",
+      "type": "air",
+      "model": "primitive:aircraft",
+      "color": "#e5533d",
+      "interpolation": "greatCircle",
+      "waypoints": [
+        {
+          "t": 1780304400000,
+          "lat": 46.0207,
+          "lon": 7.7491,
+          "alt": 1650,
+          "altRef": "msl"
+        },
+        {
+          "t": 1780305000000,
+          "lat": 45.9763,
+          "lon": 7.6586,
+          "alt": 4900,
+          "altRef": "msl"
+        },
+        {
+          "t": 1780305900000,
+          "lat": 46.537,
+          "lon": 7.9624,
+          "alt": 4300,
+          "altRef": "msl"
+        },
+        {
+          "t": 1780307100000,
+          "lat": 46.948,
+          "lon": 7.4474,
+          "alt": 300,
+          "altRef": "agl"
+        }
+      ]
+    },
+    {
+      "id": "sea-1",
+      "name": "Lake ferry",
+      "type": "sea",
+      "model": "primitive:ship",
+      "color": "#3d7be5",
+      "interpolation": "linear",
+      "waypoints": [
+        {
+          "t": 1780304400000,
+          "lat": 46.507,
+          "lon": 6.627,
+          "alt": 372,
+          "altRef": "msl"
+        },
+        {
+          "t": 1780306500000,
+          "lat": 46.4,
+          "lon": 6.59,
+          "alt": 372,
+          "altRef": "msl"
+        }
+      ]
+    }
+  ],
+  "annotations": [
+    {
+      "id": "lbl-matterhorn",
+      "kind": "label",
+      "points": [
+        {
+          "lat": 45.9763,
+          "lon": 7.6586,
+          "alt": 4800,
+          "altRef": "msl"
+        }
+      ],
+      "anchor": {
+        "type": "fixed"
+      },
+      "style": {
+        "text": "Matterhorn 4478 m",
+        "color": "#ffffff"
+      },
+      "layerId": "ops"
+    },
+    {
+      "id": "line-corridor",
+      "kind": "line",
+      "points": [
+        {
+          "lat": 46.0207,
+          "lon": 7.7491,
+          "alt": 3000,
+          "altRef": "msl"
+        },
+        {
+          "lat": 46.537,
+          "lon": 7.9624,
+          "alt": 3000,
+          "altRef": "msl"
+        }
+      ],
+      "anchor": {
+        "type": "fixed"
+      },
+      "style": {
+        "color": "#ffd23f",
+        "width": 3
+      },
+      "layerId": "ops",
+      "visibleFrom": 1780304700000,
+      "visibleTo": 1780306200000
+    },
+    {
+      "id": "zone-1",
+      "kind": "polygon",
+      "points": [
+        {
+          "lat": 46.55,
+          "lon": 7.9,
+          "alt": 0,
+          "altRef": "agl"
+        },
+        {
+          "lat": 46.6,
+          "lon": 8.05,
+          "alt": 0,
+          "altRef": "agl"
+        },
+        {
+          "lat": 46.5,
+          "lon": 8.1,
+          "alt": 0,
+          "altRef": "agl"
+        }
+      ],
+      "anchor": {
+        "type": "fixed"
+      },
+      "style": {
+        "fillColor": "#ff000055",
+        "extrudeTo": 4500
+      },
+      "layerId": "ops"
+    },
+    {
+      "id": "lbl-heli",
+      "kind": "label",
+      "points": [
+        {
+          "lat": 0,
+          "lon": 0,
+          "alt": 0,
+          "altRef": "msl"
+        }
+      ],
+      "anchor": {
+        "type": "vehicle",
+        "vehicleId": "air-1",
+        "offset": {
+          "east": 0,
+          "north": 0,
+          "up": 150
+        }
+      },
+      "style": {
+        "text": "HELI 1"
+      },
+      "layerId": "ops"
+    }
+  ]
+}
