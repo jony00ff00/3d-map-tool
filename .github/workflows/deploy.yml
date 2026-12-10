@@ -23,7 +23,17 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: actions/setup-go@v5
+        with:
+          go-version: stable
+          cache: false
+      - name: Install pmtiles CLI
+        run: go install github.com/protomaps/go-pmtiles@latest && ln -s "$(go env GOPATH)/bin/go-pmtiles" "$(go env GOPATH)/bin/pmtiles"
       - run: npm ci
+      - name: Build world overview pack
+        run: npm run pack -- world
+        env:
+          NODE_USE_ENV_PROXY: '0'
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

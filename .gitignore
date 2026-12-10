@@ -5,3 +5,4 @@ packages/app/public/cesium/
 *.log
 .DS_Store
 .tmp/
+packages/app/public/world/

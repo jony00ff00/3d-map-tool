@@ -1,6 +1,19 @@
 # Plan — Phases 0–1 (CesiumJS, GitHub Pages, offline PWA, any-country region packs)
 
-Status: decisions settled; ready to start Phase 0.
+Status: Phase 0 in progress.
+
+## Measurements (Phase 0)
+Sources: Protomaps daily build 2026-12-09 (vector, z0–15), Mapterhorn planet DEM (Terrarium-encoded WebP, 512 px tiles, z0–12).
+
+| Pack | Settings | Size | Build time |
+|---|---|---|---|
+| World overview | base z0–6, terrain z0–4 | 45 MB + 24 MB | 8 s |
+| Switzerland (CH) | base z14, terrain z12, 20 km buffer | 440 MB + 267 MB | 46 s |
+| Fiji (FJ, crosses 180°) | base z14, terrain z12 | 12 MB + 35 MB | 19 s |
+
+Estimates only (dry run): France+Benelux 5.2 GB, New Zealand 1.2 GB, USA (contiguous) 22.7 GB, Russia 67 GB. Large countries need lower zooms.
+Terrain check: Matterhorn reads 4471 m (true 4478 m); Lake Geneva 375 m (true ~372 m).
+
 
 ---
 

@@ -11,10 +11,11 @@
     "preview": "npm run preview -w @3dmt/app",
     "test": "vitest run --passWithNoTests",
     "typecheck": "tsc -p tsconfig.tests.json && tsc -p packages/core --noEmit && tsc -p packages/app --noEmit && tsc -p packages/pack-builder --noEmit",
-    "pack": "npm run cli -w @3dmt/pack-builder --"
+    "pack": "tsx packages/pack-builder/src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
